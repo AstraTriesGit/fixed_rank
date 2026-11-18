@@ -1,6 +1,7 @@
-# =============================================================================
-# Feed inputs to THESIS. and section 2 of the paper.
-# Establish numeric facts about the CGWB dataset.
+# cgwb.R ======================================================================
+# Establish numeric facts about the CGWB dataset
+# Do a seasonal aggregation of the data
+# Visualisations: histograms, observations/mth, sparseness
 # =============================================================================
 library(readr)
 library(lubridate)
@@ -12,7 +13,7 @@ library(tidyr)
 
 cgwb <- read_csv("data/CGWB.csv")
 india_population <- 1210854977
-india_area_sqkm <- 3287240
+india_area_sqkm <- 3287263
 
 # date conversion
 # depth filter, choose carefully after consultation with prof
@@ -25,15 +26,15 @@ cgwb <- cgwb %>%
   filter(reading < 200) %>%
   mutate(reading_log = log(reading)) %>%
   filter(is.finite(reading_log))
-summary(cgwb)
+# summary(cgwb)
 
 # do seasonal encoding as follows:
 # Feb-May = Premonsoon [2,5]
 # Jun-Sep = Monsoon [6,9]
 # Oct-Jan = Postmonsoon [10, 12] \union [1]
 # aggregate over season+yr and note how much was done
-# create artificial timestamps for better behaviour(?)
-cgwb_further <- cgwb %>%
+# create artificial timestamps for better behaviour with std packages
+cgwb_seasonal <- cgwb %>%
   mutate(
     mth = month(timestamp),
     yr = year(timestamp),
@@ -47,41 +48,37 @@ cgwb_further <- cgwb %>%
     reading = mean(reading),
     reading_log = mean(reading_log), .groups = "drop")
 
-summary(cgwb_further)
+summary(cgwb_seasonal)
+
 # rejoin results (or is this needed? Forget it for now.)
-cgwb_joined <- cgwb_further %>%
+cgwb_joined <- cgwb_seasonal %>%
   left_join(cgwb, multiple = "any") # works cos everything else is qualitative data
 
 # table stats
-mean(cgwb_further$reading_log)
-sd(cgwb_further$reading_log) # lesser than the overall dataset (1.005 > 1.0198)
+mean(cgwb_seasonal$reading_log)
+sd(cgwb_seasonal$reading_log) # lesser than the overall dataset (1.005 > 1.0198)
 
 # hist plot of resulting dataset
-p <- ggplot(cgwb_further, aes(reading)) +
+ggplot(cgwb_seasonal, aes(reading)) +
   geom_histogram(bins = 70) +
   xlab("GWL") +
   ylab("Frequency")
-p
-# ggsave("plots/GWL_values.png", p, dpi = 150)
+# ggsave("plots/GWL_values.png", dpi = 150)
 
 # hist plot of log-transformed dataset
-p <- ggplot(cgwb_further, aes(reading_log)) +
+ggplot(cgwb_seasonal, aes(reading_log)) +
   geom_histogram(bins = 70) +
   xlab("ln(GWL)") +
   ylab("Frequency")
-p
-# ggsave("plots/GWL_log_values.png", p, dpi = 150)
+# ggsave("plots/GWL_log_values.png", dpi = 150)
 
-# find unique station count in the dataset
 station_count <- as.numeric(cgwb %>% summarise(n_unique = n_distinct(station_code))) # 25680
-
-# find well density
 well_density <- station_count / india_area_sqkm # 0.007812025
 
 # Observation count per month
 # line plot of time series
-# need to reconstruct this for aggregated...
-cgwb_further <- cgwb_further %>%
+# convention: Premonsoon=Feb, Monsoon=June, Postmonsoon=October
+cgwb_seasonal <- cgwb_seasonal %>%
   mutate(
     fake_timestamp = case_when(
       season == "Premonsoon" ~ as.POSIXct(paste0(yr, "-02-01")),
@@ -90,7 +87,7 @@ cgwb_further <- cgwb_further %>%
     )
   )
 
-per_month_count <- cgwb_further %>%
+per_month_count <- cgwb_seasonal %>%
   group_by(fake_timestamp) %>%
   summarise(n = n())
 png("plots/observations_per_month_fake.png",
@@ -99,7 +96,7 @@ base::plot(per_month_count, type = "l")
 dev.off()
 
 # sparseness plot
-cgwb_sparseness_summary <- cgwb_further %>%
+cgwb_sparseness_summary <- cgwb_seasonal %>%
   arrange(fake_timestamp) %>%
   mutate(
     location_id = factor(station_code, levels = rev(unique(station_code)))
@@ -126,6 +123,7 @@ ggplot(
 # ggsave("plots/sparseness_plot.png", dpi = 150)
 
 # sparseness percentage
-nrow(cgwb_further) / nrow(cgwb_sparseness_summary)
+nrow(cgwb_seasonal) / nrow(cgwb_sparseness_summary)
 
-write_csv(cgwb_further, "data/CGWB_post_cgwb_seasonal.csv")
+# season-aggregated data is ready
+write_csv(cgwb_seasonal, "data/CGWB_post_cgwb_seasonal.csv")
