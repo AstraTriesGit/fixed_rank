@@ -1,0 +1,7 @@
+data/
+learn/
+.Rproj.user
+.idea/
+.venv/
+danger_zone/
+.DS_Store
