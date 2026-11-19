@@ -32,6 +32,8 @@ cgwb <- cgwb %>%
 # Feb-May = Premonsoon [2,5]
 # Jun-Sep = Monsoon [6,9]
 # Oct-Jan = Postmonsoon [10, 12] \union [1]
+# convert seasons to integer, locate on time axis
+# create pseudo-timestamps out of timeseq with (t=0) -> "1994-01-01", delta_t = 1 day 
 # aggregate over season+yr and note how much was done
 # create artificial timestamps for better behaviour with std packages
 cgwb_seasonal <- cgwb %>%
@@ -42,11 +44,22 @@ cgwb_seasonal <- cgwb %>%
       mth >= 2 & mth <= 5 ~ "Premonsoon",
       mth >= 6 & mth <= 9 ~ "Monsoon",
       .default = "Postmonsoon"
-    )) %>%
+    ),
+    season_int = case_when(
+      season == "Premonsoon" ~ 0,
+      season == "Monsoon" ~ 1,
+      .default = 2
+    ),
+    timeseq_int = ((yr - 1994) * 3) + season_int,
+    pseudo_timestamp = as.Date("1994-01-01") + timeseq_int
+  ) %>%
   group_by(station_code, season, yr) %>%
-  summarise(count = n(),
+  summarise(
+    count = n(),
     reading = mean(reading),
-    reading_log = mean(reading_log), .groups = "drop")
+    reading_log = mean(reading_log),
+    .groups = "drop"
+  )
 
 summary(cgwb_seasonal)
 
@@ -80,7 +93,7 @@ well_density <- station_count / india_area_sqkm # 0.007812025
 # convention: Premonsoon=Feb, Monsoon=June, Postmonsoon=October
 cgwb_seasonal <- cgwb_seasonal %>%
   mutate(
-    fake_timestamp = case_when(
+    seasonal_timestamp = case_when(
       season == "Premonsoon" ~ as.POSIXct(paste0(yr, "-02-01")),
       season == "Monsoon" ~ as.POSIXct(paste0(yr, "-06-01")),
       .default = as.POSIXct(paste0(yr, "-10-01")),
@@ -88,7 +101,7 @@ cgwb_seasonal <- cgwb_seasonal %>%
   )
 
 per_month_count <- cgwb_seasonal %>%
-  group_by(fake_timestamp) %>%
+  group_by(seasonal_timestamp) %>%
   summarise(n = n())
 png("plots/observations_per_month_fake.png",
     width = 1920, height = 1080, units = "px")
@@ -97,17 +110,17 @@ dev.off()
 
 # sparseness plot
 cgwb_sparseness_summary <- cgwb_seasonal %>%
-  arrange(fake_timestamp) %>%
+  arrange(seasonal_timestamp) %>%
   mutate(
     location_id = factor(station_code, levels = rev(unique(station_code)))
   ) %>%
-  group_by(location_id, fake_timestamp) %>%
+  group_by(location_id, seasonal_timestamp) %>%
   summarise(has_data = TRUE, .groups = 'drop') %>%
-  complete(location_id, fake_timestamp, fill = list(has_data = FALSE))
+  complete(location_id, seasonal_timestamp, fill = list(has_data = FALSE))
 
 ggplot(
   cgwb_sparseness_summary,
-  aes(x = fake_timestamp, y = location_id, fill = has_data)
+  aes(x = seasonal_timestamp, y = location_id, fill = has_data)
 ) +
   geom_tile() +
   scale_fill_manual(
