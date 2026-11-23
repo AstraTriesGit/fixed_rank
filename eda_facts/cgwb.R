@@ -27,8 +27,7 @@ india_area_sqkm <- 3287263
 # convert seasons to integer, locate on time axis
 cgwb <- cgwb %>%
   filter(!is.na(reading)) %>%
-  mutate(timestamp = ym(timestamp),
-         reading = abs(reading)) %>%
+  mutate(timestamp = ym(timestamp), reading = abs(reading)) %>%
   filter(reading < 200) %>%
   mutate(reading_log = log(reading)) %>%
   filter(is.finite(reading_log)) %>%
@@ -65,8 +64,7 @@ nrow(distinct(cgwb_seasonal, station_code, timeseq_int))
 cgwb_joined <- cgwb_seasonal %>%
   left_join(cgwb, multiple = "first", join_by(station_code, timeseq_int)) %>% # works cos everything else is qualitative data
   select(-reading.y, -reading_log.y) %>%
-  rename(reading = reading.x,
-    reading_log = reading_log.x)
+  rename(reading = reading.x, reading_log = reading_log.x)
 summary(cgwb_joined)
 
 # table stats
@@ -87,10 +85,12 @@ ggplot(cgwb_joined, aes(reading_log)) +
   ylab("Frequency")
 ggsave("plots/GWL_log_values.png", dpi = 150)
 
-station_count <- as.numeric(cgwb %>% summarise(n_unique = n_distinct(station_code))) # 25680
+station_count <- as.numeric(
+  cgwb %>% summarise(n_unique = n_distinct(station_code))
+) # 25680
 well_density <- station_count / india_area_sqkm # 0.007811
 
-# create pseudo-timestamps out of timeseq with (t=0) -> "1994-01-01", delta_t = 1 day 
+# create pseudo-timestamps out of timeseq with (t=0) -> "1994-01-01", delta_t = 1 day
 # seasonal_timestamp convention: Premonsoon=Feb, Monsoon=June, Postmonsoon=October
 cgwb_joined <- cgwb_joined %>%
   mutate(
@@ -107,8 +107,12 @@ cgwb_joined <- cgwb_joined %>%
 per_month_count <- cgwb_joined %>%
   group_by(seasonal_timestamp) %>%
   summarise(n = n())
-png("plots/observations_per_month_fake.png",
-    width = 1920, height = 1080, units = "px")
+png(
+  "plots/observations_per_month_fake.png",
+  width = 1920,
+  height = 1080,
+  units = "px"
+)
 base::plot(per_month_count, type = "l")
 dev.off()
 
