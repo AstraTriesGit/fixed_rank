@@ -15,12 +15,7 @@ library(ggplot2)
 library(RColorBrewer)
 library(maps)
 
-start_time <- Sys.time()
 cgwb <- read_sf("data/gpkg/CGWB_seasonal.gpkg")
-end_time <- Sys.time()
-# SITREP: It takes the order of minutes to read this file. Fml
-end_time - start_time
-# but caching sure makes a difference, lol (?)
 
 # remove the Andaman and Nicobar Islands
 # remove EVERYTHING
